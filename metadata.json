@@ -1,0 +1,8 @@
+{
+  "name": "Vanguard Exchange",
+  "description": "Real-time live sports betting exchange with live match tracking, WebSocket odds streaming, social friend challenges, global leaderboards, multilingual profiles, and cloud-synced wallets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

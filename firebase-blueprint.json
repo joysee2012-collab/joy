@@ -1,0 +1,455 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private cloud-synced user account, wallet balance, security preferences, and multilingual profile.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "balance": {
+          "type": "number",
+          "description": "Current wallet balance in NGN."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "es", "fr", "de", "ja"]
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["dark", "light"]
+        },
+        "oddsFormat": {
+          "type": "string",
+          "enum": ["decimal", "american", "fractional"]
+        },
+        "pushEnabled": {
+          "type": "boolean"
+        },
+        "biometricEnabled": {
+          "type": "boolean"
+        },
+        "biometricCredentialId": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "balance",
+        "language",
+        "theme",
+        "oddsFormat",
+        "pushEnabled",
+        "biometricEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Publicly visible performance entry for the global bettor leaderboard without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "es", "fr", "de", "ja"]
+        },
+        "netProfit": {
+          "type": "number"
+        },
+        "winRate": {
+          "type": "number"
+        },
+        "totalWagered": {
+          "type": "number"
+        },
+        "streak": {
+          "type": "integer"
+        },
+        "rankTier": {
+          "type": "string",
+          "enum": ["Bronze", "Silver", "Gold", "Diamond"]
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "language",
+        "netProfit",
+        "winRate",
+        "totalWagered",
+        "streak",
+        "rankTier",
+        "isPublic",
+        "updatedAt"
+      ]
+    },
+    "Bet": {
+      "title": "Bet",
+      "description": "Individual wager or parlay ticket placed by a user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "matchId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "matchTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "sport": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "marketName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "selectionLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "odds": {
+          "type": "number"
+        },
+        "stake": {
+          "type": "number"
+        },
+        "potentialPayout": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "won", "lost", "cashed_out"]
+        },
+        "cashoutAmount": {
+          "type": "number"
+        },
+        "betType": {
+          "type": "string",
+          "enum": ["single", "parlay"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "matchId",
+        "matchTitle",
+        "sport",
+        "marketName",
+        "selectionLabel",
+        "odds",
+        "stake",
+        "potentialPayout",
+        "status",
+        "betType",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable financial ledger record for deposits, withdrawals, wagers, and payouts.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["deposit", "withdrawal", "wager", "payout", "cashout"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["NGN", "USD", "EUR", "GBP", "JPY"]
+        },
+        "method": {
+          "type": "string",
+          "enum": ["card", "bank_transfer", "apple_pay", "sepa", "usdc", "wallet"]
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "pending"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "type",
+        "amount",
+        "currency",
+        "method",
+        "reference",
+        "status",
+        "createdAt"
+      ]
+    },
+    "FriendChallenge": {
+      "title": "FriendChallenge",
+      "description": "Peer-to-peer head-to-head betting challenge between friends or open community.",
+      "type": "object",
+      "properties": {
+        "creatorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "creatorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "opponentUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "opponentName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "matchId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "matchTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "creatorPick": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "opponentPick": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "stake": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "accepted", "settled", "cancelled"]
+        },
+        "winnerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "isOpenPool": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "creatorUid",
+        "creatorName",
+        "matchId",
+        "matchTitle",
+        "creatorPick",
+        "stake",
+        "status",
+        "isOpenPool",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SocialPick": {
+      "title": "SocialPick",
+      "description": "Publicly shared betting analysis pick that other users can tail.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorAvatar": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "matchId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "matchTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "selectionLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "odds": {
+          "type": "number"
+        },
+        "confidence": {
+          "type": "integer"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280
+        },
+        "tailCount": {
+          "type": "integer"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "authorName",
+        "matchId",
+        "matchTitle",
+        "selectionLabel",
+        "odds",
+        "confidence",
+        "note",
+        "tailCount",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account, wallet balance, and preferences isolated strictly to owner."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public leaderboard stats without PII."
+    },
+    "/bets/{betId}": {
+      "schema": { "$ref": "#/entities/Bet" },
+      "description": "User wagers and cashout records."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "Immutable wallet transaction ledger."
+    },
+    "/challenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/FriendChallenge" },
+      "description": "Peer-to-peer friend betting challenges."
+    },
+    "/socialPicks/{pickId}": {
+      "schema": { "$ref": "#/entities/SocialPick" },
+      "description": "Community betting picks with tail counts."
+    }
+  }
+}

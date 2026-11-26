@@ -1,0 +1,354 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'balance', 'language',
+          'theme', 'oddsFormat', 'pushEnabled', 'biometricEnabled',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'avatarUrl', 'balance', 'language',
+          'theme', 'oddsFormat', 'pushEnabled', 'biometricEnabled',
+          'biometricCredentialId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500))
+        && data.balance is number && data.balance >= 0 && data.balance <= 1000000000
+        && data.language in ['en', 'es', 'fr', 'de', 'ja']
+        && data.theme in ['dark', 'light']
+        && data.oddsFormat in ['decimal', 'american', 'fractional']
+        && data.pushEnabled is bool
+        && data.biometricEnabled is bool
+        && (!('biometricCredentialId' in data) || (data.biometricCredentialId is string && data.biometricCredentialId.size() <= 256))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'language', 'netProfit', 'winRate',
+          'totalWagered', 'streak', 'rankTier', 'isPublic', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'avatarUrl', 'language', 'netProfit', 'winRate',
+          'totalWagered', 'streak', 'rankTier', 'isPublic', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 500))
+        && data.language in ['en', 'es', 'fr', 'de', 'ja']
+        && data.netProfit is number && data.netProfit >= -1000000000 && data.netProfit <= 1000000000
+        && data.winRate is number && data.winRate >= 0 && data.winRate <= 100
+        && data.totalWagered is number && data.totalWagered >= 0 && data.totalWagered <= 10000000000
+        && data.streak is int && data.streak >= 0 && data.streak <= 1000
+        && data.rankTier in ['Bronze', 'Silver', 'Gold', 'Diamond']
+        && data.isPublic is bool && data.isPublic == true
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBet(data) {
+      return data.keys().hasAll([
+          'uid', 'matchId', 'matchTitle', 'sport', 'marketName',
+          'selectionLabel', 'odds', 'stake', 'potentialPayout',
+          'status', 'betType', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'matchId', 'matchTitle', 'sport', 'marketName',
+          'selectionLabel', 'odds', 'stake', 'potentialPayout',
+          'status', 'cashoutAmount', 'betType', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidId(data.matchId)
+        && data.matchTitle is string && data.matchTitle.size() >= 1 && data.matchTitle.size() <= 120
+        && data.sport is string && data.sport.size() >= 1 && data.sport.size() <= 40
+        && data.marketName is string && data.marketName.size() >= 1 && data.marketName.size() <= 60
+        && data.selectionLabel is string && data.selectionLabel.size() >= 1 && data.selectionLabel.size() <= 80
+        && data.odds is number && data.odds >= 1.01 && data.odds <= 1000
+        && data.stake is number && data.stake >= 1 && data.stake <= 100000000
+        && data.potentialPayout is number && data.potentialPayout >= 1 && data.potentialPayout <= 1000000000
+        && data.status in ['active', 'won', 'lost', 'cashed_out']
+        && (!('cashoutAmount' in data) || (data.cashoutAmount is number && data.cashoutAmount >= 0 && data.cashoutAmount <= 1000000000))
+        && data.betType in ['single', 'parlay']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'uid', 'type', 'amount', 'currency', 'method',
+          'reference', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'type', 'amount', 'currency', 'method',
+          'reference', 'status', 'createdAt'
+        ])
+        && isValidId(data.uid)
+        && data.type in ['deposit', 'withdrawal', 'wager', 'payout', 'cashout']
+        && data.amount is number && data.amount > 0 && data.amount <= 1000000000
+        && data.currency in ['NGN', 'USD', 'EUR', 'GBP', 'JPY']
+        && data.method in ['card', 'bank_transfer', 'apple_pay', 'sepa', 'usdc', 'wallet']
+        && data.reference is string && data.reference.size() >= 1 && data.reference.size() <= 120
+        && data.status in ['completed', 'pending']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChallenge(data) {
+      return data.keys().hasAll([
+          'creatorUid', 'creatorName', 'matchId', 'matchTitle',
+          'creatorPick', 'stake', 'status', 'isOpenPool',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'creatorUid', 'creatorName', 'opponentUid', 'opponentName',
+          'matchId', 'matchTitle', 'creatorPick', 'opponentPick',
+          'stake', 'status', 'winnerUid', 'isOpenPool',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.creatorUid)
+        && data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 60
+        && (!('opponentUid' in data) || (data.opponentUid is string && data.opponentUid.size() <= 128))
+        && (!('opponentName' in data) || (data.opponentName is string && data.opponentName.size() <= 60))
+        && isValidId(data.matchId)
+        && data.matchTitle is string && data.matchTitle.size() >= 1 && data.matchTitle.size() <= 120
+        && data.creatorPick is string && data.creatorPick.size() >= 1 && data.creatorPick.size() <= 80
+        && (!('opponentPick' in data) || (data.opponentPick is string && data.opponentPick.size() <= 80))
+        && data.stake is number && data.stake >= 1 && data.stake <= 100000000
+        && data.status in ['open', 'accepted', 'settled', 'cancelled']
+        && (!('winnerUid' in data) || (data.winnerUid is string && data.winnerUid.size() <= 128))
+        && data.isOpenPool is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSocialPick(data) {
+      return data.keys().hasAll([
+          'uid', 'authorName', 'matchId', 'matchTitle',
+          'selectionLabel', 'odds', 'confidence', 'note',
+          'tailCount', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'authorName', 'authorAvatar', 'matchId', 'matchTitle',
+          'selectionLabel', 'odds', 'confidence', 'note',
+          'tailCount', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && (!('authorAvatar' in data) || (data.authorAvatar is string && data.authorAvatar.size() <= 500))
+        && isValidId(data.matchId)
+        && data.matchTitle is string && data.matchTitle.size() >= 1 && data.matchTitle.size() <= 120
+        && data.selectionLabel is string && data.selectionLabel.size() >= 1 && data.selectionLabel.size() <= 80
+        && data.odds is number && data.odds >= 1.01 && data.odds <= 1000
+        && data.confidence is int && data.confidence >= 1 && data.confidence <= 100
+        && data.note is string && data.note.size() >= 1 && data.note.size() <= 280
+        && data.tailCount is int && data.tailCount >= 0 && data.tailCount <= 1000000
+        && data.isPublic is bool && data.isPublic == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // /users/{userId} - Strictly isolated private profile & wallet
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update preferences & security settings
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'avatarUrl', 'language', 'theme',
+            'oddsFormat', 'pushEnabled', 'biometricEnabled',
+            'biometricCredentialId', 'updatedAt'
+          ])
+          ||
+          // Action: Wallet balance update (deposit, withdrawal, wager, payout)
+          incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // /leaderboard/{userId} - Public non-PII stats
+    match /leaderboard/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (resource == null || resource.data.isPublic == true);
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+      allow create: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == userId
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'avatarUrl', 'language', 'netProfit',
+          'winRate', 'totalWagered', 'streak', 'rankTier', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // /bets/{betId} - User wagers with terminal state locking
+    match /bets/{betId} {
+      allow get: if isSignedIn() && isValidId(betId) && (resource == null || resource.data.uid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(betId)
+        && isValidBet(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(betId)
+        && isValidBet(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status == 'active'
+        && incoming().status in ['won', 'lost', 'cashed_out']
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'cashoutAmount', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // /transactions/{txId} - Immutable ledger
+    match /transactions/{txId} {
+      allow get: if isSignedIn() && isValidId(txId) && (resource == null || resource.data.uid == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(txId)
+        && isValidTransaction(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // /challenges/{challengeId} - Friend & community head-to-head challenges
+    match /challenges/{challengeId} {
+      allow get: if isSignedIn() && isValidId(challengeId) && (
+        resource == null
+        || resource.data.isOpenPool == true
+        || resource.data.creatorUid == request.auth.uid
+        || resource.data.opponentUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        resource.data.isOpenPool == true
+        || resource.data.creatorUid == request.auth.uid
+        || resource.data.opponentUid == request.auth.uid
+      );
+      allow create: if isVerifiedUser()
+        && isValidId(challengeId)
+        && isValidChallenge(incoming())
+        && incoming().creatorUid == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(challengeId)
+        && isValidChallenge(incoming())
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'settled'
+        && existing().status != 'cancelled'
+        && (
+          // Action: Accept open challenge (must be a different user)
+          (
+            existing().status == 'open'
+            && existing().creatorUid != request.auth.uid
+            && incoming().status == 'accepted'
+            && incoming().opponentUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'opponentUid', 'opponentName', 'opponentPick', 'status', 'updatedAt'
+            ])
+          )
+          ||
+          // Action: Cancel open challenge by creator
+          (
+            existing().status == 'open'
+            && existing().creatorUid == request.auth.uid
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action: Settle accepted challenge by participant
+          (
+            existing().status == 'accepted'
+            && (existing().creatorUid == request.auth.uid || existing().opponentUid == request.auth.uid)
+            && incoming().status == 'settled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'winnerUid', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // /socialPicks/{pickId} - Community picks
+    match /socialPicks/{pickId} {
+      allow get: if isSignedIn() && isValidId(pickId) && (resource == null || resource.data.isPublic == true);
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+      allow create: if isVerifiedUser()
+        && isValidId(pickId)
+        && isValidSocialPick(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().tailCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(pickId)
+        && isValidSocialPick(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().tailCount == existing().tailCount + 1
+        && incoming().diff(existing()).affectedKeys().hasOnly(['tailCount', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}
